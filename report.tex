@@ -1,0 +1,253 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+%
+\documentclass[
+]{article}
+\usepackage{amsmath,amssymb}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{xcolor}
+\usepackage{longtable,booktabs,array}
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\def\maxwidth{\ifdim\Gin@nat@width>\linewidth\linewidth\else\Gin@nat@width\fi}
+\def\maxheight{\ifdim\Gin@nat@height>\textheight\textheight\else\Gin@nat@height\fi}
+\makeatother
+% Scale images if necessary, so that they will not overflow the page
+% margins by default, and it is still possible to overwrite the defaults
+% using explicit options in \includegraphics[width, height, ...]{}
+\setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
+% Set default figure placement to htbp
+\makeatletter
+\def\fps@figure{htbp}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\ifLuaTeX
+  \usepackage{selnolig}  % disable illegal ligatures
+\fi
+\IfFileExists{bookmark.sty}{\usepackage{bookmark}}{\usepackage{hyperref}}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\author{}
+\date{}
+
+\begin{document}
+
+\hypertarget{assignment-1-leaf-image-classification-with-mlp}{%
+\section{Assignment 1: Leaf Image Classification with
+MLP}\label{assignment-1-leaf-image-classification-with-mlp}}
+
+\textbf{Course:} STA326 --- Statistics and Data Science, SUSTech\\
+\textbf{Date:} April 7, 2026
+
+\hypertarget{task-overview}{%
+\subsection{1. Task Overview}\label{task-overview}}
+
+This assignment implements a Multi-Layer Perceptron (MLP) for leaf image
+classification on the LeavesDataset (18,353 images, 176 classes). The
+dataset is split 80/20 into train/validation sets from
+\texttt{train.csv}; a separate \texttt{test.csv} is used for final
+inference.
+
+\textbf{Input:} 224×224 RGB images flattened to 150,528-dim vectors\\
+\textbf{Output:} 176-class softmax prediction\\
+\textbf{Metric:} Top-1 accuracy. The dataset is approximately
+class-balanced (\textasciitilde104 images/class), so accuracy is an
+appropriate and interpretable metric. Macro-F1 would give similar
+rankings given the balanced distribution.
+
+\hypertarget{implementation}{%
+\subsection{2. Implementation}\label{implementation}}
+
+\hypertarget{dataset-preprocessing}{%
+\subsubsection{Dataset \& Preprocessing}\label{dataset-preprocessing}}
+
+\texttt{LeavesDataset} loads images from \texttt{train.csv} and splits
+by index (first 80\% train, last 20\% valid). Transforms:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Train:} Resize→256, RandomCrop→224, RandomHorizontalFlip,
+  ColorJitter, Normalize (ImageNet stats)
+\item
+  \textbf{Val/Test:} Resize→224, Normalize
+\end{itemize}
+
+DataLoader: \texttt{batch\_size=128}, \texttt{num\_workers=4},
+\texttt{pin\_memory=True}.
+
+\hypertarget{model-architecture}{%
+\subsubsection{Model Architecture}\label{model-architecture}}
+
+\begin{verbatim}
+MLP(input_dim=150528, hidden_dim=H, num_layers=L, use_bn, dropout)
+  Linear(150528→H) → [BN] → ReLU → [Dropout]  ×L
+  Linear(H→176)
+\end{verbatim}
+
+\hypertarget{training-setup}{%
+\subsubsection{Training Setup}\label{training-setup}}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Loss:} CrossEntropyLoss\\
+\item
+  \textbf{Optimizer:} Adam (lr=1e-3, weight\_decay varies)\\
+\item
+  \textbf{Scheduler:} CosineAnnealingLR(T\_max=epochs)\\
+\item
+  \textbf{Seed:} 42 for reproducibility
+\end{itemize}
+
+\hypertarget{hyperparameter-analysis}{%
+\subsection{3. Hyperparameter Analysis}\label{hyperparameter-analysis}}
+
+All experiments use Adam, lr=1e-3 unless noted. Best validation accuracy
+reported.
+
+\begin{longtable}[]{@{}lllllllll@{}}
+\toprule\noalign{}
+Exp & Dim & L & BN & Drop & WD & Ep & Sched & Val Acc \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+E01 & 512 & 3 & No & 0 & 0 & 20 & --- & 2.70\% \\
+E02 & 512 & 3 & No & 0.3 & 0 & 20 & --- & 2.70\% \\
+E03 & 512 & 3 & No & 0.5 & 0 & 20 & --- & 2.70\% \\
+E04 & 512 & 3 & No & 0 & 1e-4 & 20 & --- & 2.70\% \\
+E05 & 512 & 3 & Yes & 0 & 0 & 20 & --- & 39.36\% \\
+E06 & 512 & 3 & Yes & 0.3 & 0 & 20 & --- & 30.43\% \\
+E07 & 512 & 3 & Yes & 0 & 1e-4 & 20 & --- & 27.20\% \\
+E08 & 512 & 3 & Yes & 0 & 0 & 50 & --- & 45.52\% \\
+E09 & 512 & 5 & Yes & 0 & 0 & 20 & --- & 48.92\% \\
+E10 & 1024 & 3 & Yes & 0 & 0 & 20 & --- & 50.59\% \\
+E11 & 1024 & 5 & Yes & 0 & 0 & 20 & --- & 55.76\% \\
+E12 & 1024 & 5 & Yes & 0 & 0 & 100 & Cosine & \textbf{67.72\%} \\
+E13 & 1024 & 6 & Yes & 0 & 0 & 100 & Cosine & 67.39\% \\
+E14 & 2048 & 5 & Yes & 0 & 0 & 100 & Cosine & 67.61\% \\
+E15 & 1024 & 5 & Yes & 0.2 & 1e-4 & 100 & Cosine & 66.71\% \\
+\end{longtable}
+
+\textbf{Key findings:}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{BN is essential.} Without BN all models stagnate at
+  \textasciitilde2.7\% (near random chance for 176 classes). BN
+  stabilizes gradient flow through the deep flattened-input network;
+  adding it alone jumps accuracy to 39.4\%.
+\item
+  \textbf{Depth and width are complementary.} Layers 3→5 (+9.6\%) and
+  dim 512→1024 (+11.2\%) each help independently; combining both gives
+  55.8\%.
+\item
+  \textbf{Cosine annealing + more epochs is the biggest single jump}
+  (55.8\%→67.7\%). The scheduler prevents the optimizer from getting
+  stuck in sharp minima late in training.
+\item
+  \textbf{Regularization hurts here.} Dropout and weight decay both
+  reduce accuracy. The model is already overfitting (train
+  \textasciitilde99\% vs val \textasciitilde67\%), but the gap is driven
+  by the MLP's lack of spatial invariance rather than parameter count
+  --- regularization cannot fix this structural limitation.
+\end{itemize}
+
+\hypertarget{learning-curves}{%
+\subsection{4. Learning Curves}\label{learning-curves}}
+
+\begin{figure}
+\centering
+\includegraphics{experiments/bn_baseline_20260407_174221.png}
+\caption{bn\_baseline (20 epochs): train acc \textasciitilde71\%, val
+acc \textasciitilde39\%}
+\end{figure}
+
+\emph{Figure 1: bn\_baseline --- 3-layer MLP with BN, 20 epochs.
+Validation loss is noisy and diverges from training loss, indicating
+overfitting begins early.}
+
+\begin{figure}
+\centering
+\includegraphics{experiments/bn_dim1024_l5_cos_e100_20260407_185843.png}
+\caption{bn\_dim1024\_l5\_cos\_e100 (100 epochs): train acc
+\textasciitilde99\%, val acc \textasciitilde67.7\%}
+\end{figure}
+
+\emph{Figure 2: Best model --- 5-layer MLP, hidden=1024, BN, cosine
+annealing, 100 epochs. Training accuracy reaches \textasciitilde99\%
+while validation plateaus at \textasciitilde67\%, showing a significant
+train-val gap. The cosine schedule produces smooth convergence without
+late-stage spikes.}
+
+The train-val gap (\textasciitilde30\%) is a structural limitation of
+the MLP: flattening 224×224 images discards all spatial structure,
+making the model sensitive to pose, lighting, and background variation.
+This cannot be resolved by regularization alone --- a CNN would exploit
+local spatial features to close this gap.
+
+\hypertarget{evaluation-error-analysis}{%
+\subsection{5. Evaluation \& Error
+Analysis}\label{evaluation-error-analysis}}
+
+\textbf{Best result:} 67.72\% validation accuracy
+(\texttt{bn\_dim1024\_l5\_cos\_e100}).
+
+\textbf{Error analysis:} The primary failure mode is inter-class
+confusion among visually similar leaf species. MLP operates on raw pixel
+vectors without translation invariance, so the same leaf photographed at
+different positions or scales produces very different input
+representations. Within the MLP constraint, the architecture is
+near-optimal: scaling to 6 layers or 2048 dims yields \textless0.3\%
+improvement, confirming diminishing returns from further capacity
+increases.
+
+\end{document}
